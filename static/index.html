@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Live Music Transcription</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="container">
+    <h1>Live Music Transcription</h1>
+
+    <div class="controls">
+      <button id="recordBtn" class="record">Record</button>
+      <button id="stopBtn" class="stop" disabled>Stop</button>
+      <button id="discardBtn" class="ghost" disabled>Discard</button>
+    </div>
+
+    <div class="status">
+      Status: <span id="status">Idle</span>
+    </div>
+
+    <div id="micLevelContainer">
+      <div id="micLevel" style="height:6px; background:var(--accent); width:0%;"></div>
+    </div>
+
+    <div class="live">
+      <div class="sheet" id="sheet"></div>
+      <div>
+        <h3>Notes</h3>
+        <pre id="notes"></pre>
+
+        <div class="downloads">
+          <a id="downloadMusicXML" class="download" href="javascript:void(0)">Download MusicXML</a>
+          <a id="downloadMIDI" class="download" href="javascript:void(0)">Download MIDI</a>
+        </div>
+
+        <footer>
+          <h4>Debug</h4>
+          <pre id="debug"></pre>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/socket.io.min.js"></script>
+  <script src="/static/opensheetmusicdisplay.min.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
+
