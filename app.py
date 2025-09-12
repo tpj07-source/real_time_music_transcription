@@ -75,27 +75,31 @@ def on_audio_chunk(data):
         print(f"[ERROR] Missing chunk or rms_db in data: {data.keys()}")
         return
 
-    # Log basic info
     print(f"[DEBUG] Chunk type: {type(chunk)}, length: {len(chunk)}")
     print(f"[DEBUG] RMS dB: {rms_db}")
     print(f"[DEBUG] Chunk preview (first 16 bytes): {chunk[:16]}")
 
     try:
-        # Placeholder transcription
-        transcription_result = f"Simulated notes for chunk {len(chunk)} bytes"
+        # Example: simple transcription simulation
+        if rms_db > -30:
+            detected_note = "C4"
+        elif rms_db > -40:
+            detected_note = "E4"
+        else:
+            detected_note = "G4"
 
-        # Send partial update to frontend
+        transcription_result = f"Detected note: {detected_note}"
+
         socketio.emit('partial_update', {
             'session_id': session_id,
             'notes_text': transcription_result,
             'rms_db': rms_db
         })
 
-        print(f"[DEBUG] Partial update emitted for session {session_id}")
+        print(f"[DEBUG] Partial update emitted for session {session_id}: {transcription_result}")
 
     except Exception as e:
         print(f"[ERROR] Processing chunk failed: {e}")
-
 
 
 # @socketio.on('audio_chunk')
