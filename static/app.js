@@ -1,10 +1,19 @@
 let socket;
 let sessionId;
 let mediaRecorder;
-let osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay("sheet", {
+const osmdContainer = document.getElementById("sheet");
+const osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(osmdContainer, {
     autoResize: true,
-    drawFromMeasureNumber: 0
+    drawingParameters: "compacttight"
 });
+// let osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay("sheet", {
+//     autoResize: true,
+//     drawingParameters: "compacttight"
+// });
+
+// # let osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay("sheet", {
+// #     autoResize: true
+// # });
 
 const recordBtn = document.getElementById('recordBtn');
 const stopBtn = document.getElementById('stopBtn');
@@ -31,13 +40,12 @@ async function startSocket() {
     socket.on('connect', () => setStatus('Connected to server'));
 
     socket.on('partial_update', data => {
-        console.log('Partial update received', data);
+        if (!data) return;
 
         if (data.notes_text) notesEl.textContent = data.notes_text;
         if (data.musicxml) renderSheet(data.musicxml);
 
         if (data.rms_db !== undefined) {
-            // Convert RMS dB [-60..0] to 0-100%
             const level = Math.max(0, Math.min(100, (data.rms_db + 60) * 1.66));
             micLevelEl.style.width = `${level}%`;
         }
@@ -49,15 +57,20 @@ async function startSocket() {
 }
 
 function renderSheet(xml) {
-    // Preserve scroll position
-    const scrollPos = sheetEl.scrollTop;
-
     osmd.load(xml).then(() => {
         osmd.render();
-        // Auto-scroll to bottom to show latest measures
-        sheetEl.scrollTop = sheetEl.scrollHeight;
-    });
+        // scroll to bottom
+        osmdContainer.scrollTop = osmdContainer.scrollHeight;
+    }).catch(err => console.error("OSMD render error:", err));
 }
+
+// function renderSheet(xml) {
+//     osmd.load(xml).then(() => {
+//         osmd.render();
+//         // auto scroll to bottom
+//         sheetEl.scrollTop = sheetEl.scrollHeight;
+//     });
+// }
 
 async function startRecording() {
     await initSession();
@@ -84,7 +97,6 @@ async function startRecording() {
                 sumSquares += s * s;
             }
 
-            // compute RMS in dB
             const rms = Math.sqrt(sumSquares / input.length);
             const rms_db = 20 * Math.log10(rms + 1e-8);
 
