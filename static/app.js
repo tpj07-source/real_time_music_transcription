@@ -56,31 +56,37 @@ async function startSocket() {
     socket.on('error', data => setStatus(`Error: ${data.message}`));
 }
 
+// function renderSheet(xml) {
+//     osmd.load(xml).then(() => {
+//         osmd.render();
+// 
+//         // Use a timeout to ensure rendering is fully applied
+//         setTimeout(() => {
+//             const container = document.getElementById('sheet');
+//             container.scrollTop = container.scrollHeight; // scroll to bottom
+//         }, 50); // 50ms delay is usually enough
+//     }).catch(err => console.error("OSMD render error:", err));
+// }
+
 function renderSheet(xml) {
     osmd.load(xml).then(() => {
         osmd.render();
-        // Auto-scroll to bottom
+
+        // Force browser reflow so the scrollHeight is accurate
         const container = document.getElementById('sheet');
+        container.style.display = 'none';
+        container.offsetHeight; // trigger reflow
+        container.style.display = '';
+
+        // Now scroll to bottom
         container.scrollTop = container.scrollHeight;
+
+        // Alternatively, repeat scroll a few times in next frames
+        requestAnimationFrame(() => { container.scrollTop = container.scrollHeight; });
+        requestAnimationFrame(() => { container.scrollTop = container.scrollHeight; });
     }).catch(err => console.error("OSMD render error:", err));
 }
 
-// 
-// function renderSheet(xml) {
-//     osmd.load(xml).then(() => {
-//         osmd.render();
-//         // scroll to bottom
-//         osmdContainer.scrollTop = osmdContainer.scrollHeight;
-//     }).catch(err => console.error("OSMD render error:", err));
-// }
-// 
-// function renderSheet(xml) {
-//     osmd.load(xml).then(() => {
-//         osmd.render();
-//         // auto scroll to bottom
-//         sheetEl.scrollTop = sheetEl.scrollHeight;
-//     });
-// }
 
 async function startRecording() {
     await initSession();

@@ -39,3 +39,9 @@ footer{ margin-top:28px; color:var(--muted); }
   min-height: 600px;       /* initial minimum height */
 }
 
+#sheet {
+    height: 600px;       /* or whatever fits your layout */
+    overflow-y: auto;
+    background: white;   /* so the sheet is visible */
+}
+
