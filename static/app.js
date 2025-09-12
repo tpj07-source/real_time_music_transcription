@@ -1,7 +1,10 @@
 let socket;
 let sessionId;
 let mediaRecorder;
-let osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay("sheet");
+let osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay("sheet", {
+    autoResize: true,
+    drawFromMeasureNumber: 0
+});
 
 const recordBtn = document.getElementById('recordBtn');
 const stopBtn = document.getElementById('stopBtn');
@@ -9,6 +12,7 @@ const discardBtn = document.getElementById('discardBtn');
 const notesEl = document.getElementById('notes');
 const statusEl = document.getElementById('status');
 const micLevelEl = document.getElementById('micLevel');
+const sheetEl = document.getElementById('sheet');
 
 function setStatus(msg) {
     console.log(msg);
@@ -28,8 +32,10 @@ async function startSocket() {
 
     socket.on('partial_update', data => {
         console.log('Partial update received', data);
+
         if (data.notes_text) notesEl.textContent = data.notes_text;
         if (data.musicxml) renderSheet(data.musicxml);
+
         if (data.rms_db !== undefined) {
             // Convert RMS dB [-60..0] to 0-100%
             const level = Math.max(0, Math.min(100, (data.rms_db + 60) * 1.66));
@@ -43,55 +49,62 @@ async function startSocket() {
 }
 
 function renderSheet(xml) {
-    osmd.load(xml).then(() => osmd.render());
+    // Preserve scroll position
+    const scrollPos = sheetEl.scrollTop;
+
+    osmd.load(xml).then(() => {
+        osmd.render();
+        // Auto-scroll to bottom to show latest measures
+        sheetEl.scrollTop = sheetEl.scrollHeight;
+    });
 }
 
 async function startRecording() {
-  await initSession();
-  await startSocket();
+    await initSession();
+    await startSocket();
 
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const audioContext = new AudioContext();
-    const source = audioContext.createMediaStreamSource(stream);
-    const processor = audioContext.createScriptProcessor(4096, 1, 1);
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const audioContext = new AudioContext();
+        const source = audioContext.createMediaStreamSource(stream);
+        const processor = audioContext.createScriptProcessor(4096, 1, 1);
 
-    source.connect(processor);
-    processor.connect(audioContext.destination);
+        source.connect(processor);
+        processor.connect(audioContext.destination);
 
-    processor.onaudioprocess = (e) => {
-       const input = e.inputBuffer.getChannelData(0);
-       const buf = new ArrayBuffer(input.length * 2);
-       const view = new DataView(buf);
-       let sumSquares = 0;
+        processor.onaudioprocess = (e) => {
+            const input = e.inputBuffer.getChannelData(0);
+            const buf = new ArrayBuffer(input.length * 2);
+            const view = new DataView(buf);
+            let sumSquares = 0;
 
-       for (let i = 0; i < input.length; i++) {
-          let s = Math.max(-1, Math.min(1, input[i]));
-          view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-          sumSquares += s * s;
-       }
+            for (let i = 0; i < input.length; i++) {
+                let s = Math.max(-1, Math.min(1, input[i]));
+                view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+                sumSquares += s * s;
+            }
 
-       // compute RMS in dB
-       const rms = Math.sqrt(sumSquares / input.length);
-       const rms_db = 20 * Math.log10(rms + 1e-8);
+            // compute RMS in dB
+            const rms = Math.sqrt(sumSquares / input.length);
+            const rms_db = 20 * Math.log10(rms + 1e-8);
 
-       socket.emit('audio_chunk', {
-          session_id: sessionId,
-          mime: 'audio/raw',
-          chunk: new Uint8Array(buf), // send binary, not Array.from
-          rms_db: rms_db
-       });
-    };
+            socket.emit('audio_chunk', {
+                session_id: sessionId,
+                mime: 'audio/raw',
+                chunk: new Uint8Array(buf),
+                rms_db: rms_db
+            });
+        };
 
-    setStatus('Recording…');
-    recordBtn.disabled = true;
-    stopBtn.disabled = false;
-    discardBtn.disabled = false;
+        setStatus('Recording…');
+        recordBtn.disabled = true;
+        stopBtn.disabled = false;
+        discardBtn.disabled = false;
 
-  } catch (err) {
-    setStatus('Microphone access denied or unavailable');
-    console.error('Microphone error:', err);
-  }
+    } catch (err) {
+        setStatus('Microphone access denied or unavailable');
+        console.error('Microphone error:', err);
+    }
 }
 
 function stopRecording() {
@@ -105,7 +118,7 @@ function discardSession() {
     stopBtn.disabled = true;
     discardBtn.disabled = true;
     notesEl.textContent = '';
-    document.getElementById('sheet').innerHTML = '';
+    sheetEl.innerHTML = '';
     micLevelEl.style.width = '0%';
 }
 

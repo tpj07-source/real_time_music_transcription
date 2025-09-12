@@ -64,37 +64,34 @@ def on_join(data):
     emit('status', {'message': 'joined', 'session_id': session_id})
 
 
-
 @socketio.on('audio_chunk')
 def on_audio_chunk(data):
     session_id = data.get('session_id')
-    chunk = data.get('chunk')
-    rms_db = data.get('rms_db')
-
-    if session_id not in sessions:
-        print(f"[WARN] Session {session_id} not found")
+    if not session_id:
         return
 
-    transcriber = sessions[session_id]['transcriber']
+    chunk = data.get('chunk')
+    rms_db = data.get('rms_db', None)
+
+    with sessions_lock:
+        session_info = sessions.get(session_id)
+        if not session_info:
+            return
+        transcriber = session_info['transcriber']
 
     print(f"[DEBUG] on_audio_chunk called for session {session_id}")
     print(f"[DEBUG] Chunk type: {type(chunk)}, length: {len(chunk)}")
-    print(f"[DEBUG] RMS dB: {rms_db}")
-    print(f"[DEBUG] Chunk preview (first 16 bytes): {chunk[:16]}")
+    if rms_db is not None:
+        print(f"[DEBUG] RMS dB: {rms_db}")
+        print(f"[DEBUG] Chunk preview (first 16 bytes): {chunk[:16]}")
 
-    # Feed the PCM chunk into the transcriber
     result = transcriber.feed_pcm(bytes(chunk), sample_rate=16000, sample_width=2)
-
     if result:
-        notes_text = result.get('notes_text', '')
-        musicxml = result.get('musicxml', '')
-
         emit('partial_update', {
-            'session_id': session_id,
-            'notes_text': notes_text,
-            'musicxml': musicxml,
+            'notes_text': result['notes_text'],
+            'musicxml': result['musicxml'],
             'rms_db': rms_db
-        }, to=request.sid)
+        }, room=request.sid)
 
 
 

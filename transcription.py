@@ -10,17 +10,20 @@ from midi_xml import midi_to_musicxml
 class Transcriber:
     def __init__(self, session_id: str):
         self.session_id = session_id
-        self._samples = np.array([], dtype=np.float32)  # store PCM as float32
-        self._raw_buf = bytearray()  # keep raw bytes for final export
+        self._samples = np.array([], dtype=np.float32)  # short buffer for analysis
+        self._raw_buf = bytearray()  # full raw bytes
         self._sr = 16000
         self._sample_width = 2
         self._final_midi = None
         self._final_xml = None
+        self._all_notes = []  # store all notes for continuous sheet
 
     def reset(self):
-        self._buf = bytearray()
+        self._samples = np.array([], dtype=np.float32)
+        self._raw_buf = bytearray()
         self._final_midi = None
         self._final_xml = None
+        self._all_notes = []
 
     def feed_pcm(self, pcm_bytes: bytes, sample_rate: int, sample_width: int):
         self._sr = sample_rate
@@ -32,30 +35,43 @@ class Transcriber:
 
         # append safely
         self._samples = np.concatenate((self._samples, new_samples))
-        max_len = int(self._sr * 5)  # keep last 5 sec
+        max_len = int(self._sr * 5)  # short buffer for pitch detection
         if len(self._samples) > max_len:
             self._samples = self._samples[-max_len:]
 
         if len(self._samples) < self._sr * 1.5:
             return None
 
+        # compute pitches for short buffer
         y = self._samples
         f0 = librosa.yin(y, fmin=librosa.note_to_hz('C2'), fmax=librosa.note_to_hz('C7'), sr=self._sr)
         times = librosa.times_like(f0, sr=self._sr)
         onsets = librosa.onset.onset_detect(y=y, sr=self._sr, units='time')
         onsets = np.concatenate(([0.0], onsets, [times[-1]]))
 
-        pm = self._f0_to_pretty_midi(times, f0, onsets)
-        xml_bytes = midi_to_musicxml(pm)
+        # generate notes for this chunk
+        pm_chunk = self._f0_to_pretty_midi(times, f0, onsets)
 
+        # store all notes for continuous sheet
+        if pm_chunk.instruments:
+            self._all_notes.extend(pm_chunk.instruments[0].notes)
+
+        # build full MIDI/MusicXML from all notes
+        pm_full = pretty_midi.PrettyMIDI()
+        inst_full = pretty_midi.Instrument(program=0)
+        inst_full.notes.extend(self._all_notes)
+        pm_full.instruments.append(inst_full)
+
+        xml_bytes = midi_to_musicxml(pm_full)
         midi_b = io.BytesIO()
-        pm.write(midi_b)
+        pm_full.write(midi_b)
         self._final_midi = midi_b.getvalue()
         self._final_xml = xml_bytes
 
-        notes_text = ', '.join([pretty_midi.note_number_to_name(n.pitch) for n in pm.instruments[0].notes[-8:]]) if pm.instruments else ''
+        notes_text = ', '.join([pretty_midi.note_number_to_name(n.pitch) for n in self._all_notes[-16:]])
 
         return {'notes_text': notes_text, 'musicxml': xml_bytes.decode('utf-8', errors='ignore')}
+
 
 
     def finalize(self):
