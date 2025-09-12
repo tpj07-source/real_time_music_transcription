@@ -64,43 +64,47 @@ def on_join(data):
     emit('status', {'message': 'joined', 'session_id': session_id})
 
 
+# Assume you have a global dict to hold per-session transcribers
+transcribers = {}
+
 @socketio.on('audio_chunk')
 def on_audio_chunk(data):
     session_id = data.get('session_id')
     chunk = data.get('chunk')
     rms_db = data.get('rms_db')
+    sample_rate = data.get('sample_rate', 16000)
+    sample_width = data.get('sample_width', 2)
 
     print(f"[DEBUG] on_audio_chunk called for session {session_id}")
-    if chunk is None or rms_db is None:
-        print(f"[ERROR] Missing chunk or rms_db in data: {data.keys()}")
-        return
-
     print(f"[DEBUG] Chunk type: {type(chunk)}, length: {len(chunk)}")
     print(f"[DEBUG] RMS dB: {rms_db}")
     print(f"[DEBUG] Chunk preview (first 16 bytes): {chunk[:16]}")
 
+    if chunk is None or rms_db is None:
+        print(f"[ERROR] Missing chunk or rms_db in data: {data.keys()}")
+        return
+
+    # Create transcriber if not exists
+    if session_id not in transcribers:
+        transcribers[session_id] = Transcriber(session_id)
+
+    transcriber = transcribers[session_id]
+
     try:
-        # Example: simple transcription simulation
-        if rms_db > -30:
-            detected_note = "C4"
-        elif rms_db > -40:
-            detected_note = "E4"
-        else:
-            detected_note = "G4"
+        # Feed PCM to the transcriber
+        result = transcriber.feed_pcm(chunk, sample_rate=sample_rate, sample_width=sample_width)
 
-        transcription_result = f"Detected note: {detected_note}"
-
-        socketio.emit('partial_update', {
-            'session_id': session_id,
-            'notes_text': transcription_result,
-            'rms_db': rms_db
-        })
-
-        print(f"[DEBUG] Partial update emitted for session {session_id}: {transcription_result}")
+        # Emit partial update if we have notes
+        if result and result.get('notes_text'):
+            socketio.emit('partial_update', {
+                'session_id': session_id,
+                'notes_text': result['notes_text'],
+                'rms_db': rms_db
+            })
+            print(f"[DEBUG] Partial update emitted for session {session_id}: {result['notes_text']}")
 
     except Exception as e:
         print(f"[ERROR] Processing chunk failed: {e}")
-
 
 # @socketio.on('audio_chunk')
 # def on_audio_chunk(data):
