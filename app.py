@@ -63,6 +63,46 @@ def on_join(data):
         emit('error', {'message': 'invalid session'}); return
     emit('status', {'message': 'joined', 'session_id': session_id})
 
+
+@socketio.on('audio_chunk')
+def on_audio_chunk(data):
+    """
+    Handles incoming audio chunks from the frontend.
+    Keeps old interface internally: session_id, chunk, rms_db.
+    """
+
+    # Unpack the dict
+    session_id = data.get('session_id')
+    chunk = data.get('chunk')
+    rms_db = data.get('rms_db')
+
+    # Debug logs
+    print(f"[DEBUG] on_audio_chunk called for session {session_id}")
+    print(f"[DEBUG] Chunk type: {type(chunk)}, length: {len(chunk)}")
+    print(f"[DEBUG] RMS dB: {rms_db}")
+
+    # Optional: preview first 16 bytes
+    if isinstance(chunk, (bytes, bytearray)):
+        preview = chunk[:16]
+        print(f"[DEBUG] Chunk preview (first 16): {preview}")
+
+    # --- Existing processing code ---
+    # e.g., PCM decode, transcription, etc.
+    # Make sure to add debug logs around transcription result
+    try:
+        # Example: pseudo-code for transcription
+        transcription_result = process_chunk(session_id, chunk)  # replace with real function
+        if transcription_result:
+            print(f"[DEBUG] Transcription result for session {session_id}: {transcription_result}")
+            # Emit to frontend if needed
+            sio.emit('partial_update', {
+                'session_id': session_id,
+                'notes_text': transcription_result
+            })
+    except Exception as e:
+        print(f"[ERROR] Processing chunk failed: {e}")
+
+
 # @socketio.on('audio_chunk')
 # def on_audio_chunk(data):
 #     session_id = data.get('session_id')
@@ -89,42 +129,42 @@ def on_join(data):
 #     }, to=session_id)
 
 
-@socketio.on('audio_chunk')
-def on_audio_chunk(data):
-    session_id = data.get('session_id')
-    b = data.get('chunk')
-    rms_db = data.get('rms_db', -60.0)
-
-    with sessions_lock:
-        s = sessions.get(session_id)
-    if not s:
-        emit('error', {'message': 'invalid session'})
-        return
-
-    transcriber: Transcriber = s['transcriber']
-
-    # Skip very quiet chunks
-    if rms_db < -60:
-        emit('partial_update', {'session_id': session_id, 'rms_db': rms_db})
-        return
-
-    # Debug logging for troubleshooting
-    print(f"[DEBUG] Received chunk type={type(b)}, length={len(b)} for session {session_id}")
-    print(f"[DEBUG] Chunk preview (first 16): {b[:16]}")
-
-    try:
-        partial = transcriber.feed_pcm(b, sample_rate=16000, sample_width=2)
-    except Exception as e:
-        print(f"[DEBUG] PCM decode error for session {session_id}: {e}")
-        emit('error', {'message': f'Transcriber error: {e}'})
-        return
-
-    emit('partial_update', {
-        'session_id': session_id,
-        'notes_text': partial.get('notes_text') if partial else None,
-        'musicxml': partial.get('musicxml') if partial else None,
-        'rms_db': rms_db
-    }, to=session_id)
+# @socketio.on('audio_chunk')
+# def on_audio_chunk(data):
+#     session_id = data.get('session_id')
+#     b = data.get('chunk')
+#     rms_db = data.get('rms_db', -60.0)
+# 
+#     with sessions_lock:
+#         s = sessions.get(session_id)
+#     if not s:
+#         emit('error', {'message': 'invalid session'})
+#         return
+# 
+#     transcriber: Transcriber = s['transcriber']
+# 
+#     # Skip very quiet chunks
+#     if rms_db < -60:
+#         emit('partial_update', {'session_id': session_id, 'rms_db': rms_db})
+#         return
+# 
+#     # Debug logging for troubleshooting
+#     print(f"[DEBUG] Received chunk type={type(b)}, length={len(b)} for session {session_id}")
+#     print(f"[DEBUG] Chunk preview (first 16): {b[:16]}")
+# 
+#     try:
+#         partial = transcriber.feed_pcm(b, sample_rate=16000, sample_width=2)
+#     except Exception as e:
+#         print(f"[DEBUG] PCM decode error for session {session_id}: {e}")
+#         emit('error', {'message': f'Transcriber error: {e}'})
+#         return
+# 
+#     emit('partial_update', {
+#         'session_id': session_id,
+#         'notes_text': partial.get('notes_text') if partial else None,
+#         'musicxml': partial.get('musicxml') if partial else None,
+#         'rms_db': rms_db
+#     }, to=session_id)
 
 
 @socketio.on('stop')
