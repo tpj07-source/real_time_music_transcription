@@ -59,11 +59,21 @@ async function startSocket() {
 function renderSheet(xml) {
     osmd.load(xml).then(() => {
         osmd.render();
-        // scroll to bottom
-        osmdContainer.scrollTop = osmdContainer.scrollHeight;
+        // Auto-scroll to bottom
+        const container = document.getElementById('sheet');
+        container.scrollTop = container.scrollHeight;
     }).catch(err => console.error("OSMD render error:", err));
 }
 
+// 
+// function renderSheet(xml) {
+//     osmd.load(xml).then(() => {
+//         osmd.render();
+//         // scroll to bottom
+//         osmdContainer.scrollTop = osmdContainer.scrollHeight;
+//     }).catch(err => console.error("OSMD render error:", err));
+// }
+// 
 // function renderSheet(xml) {
 //     osmd.load(xml).then(() => {
 //         osmd.render();

@@ -29,13 +29,13 @@ footer{ margin-top:28px; color:var(--muted); }
 .right-panel {
   width: 60%;
   border: 1px solid #ccc;
-  min-height: 500px;  /* ensure OSMD can render */
-  overflow-y: auto;
+  height: 600px;           /* fixed height */
+  overflow-y: auto;        /* allow internal scrolling */
+  background-color: white; /* ensure OSMD renders correctly */
 }
 
 .sheet-container {
   width: 100%;
-  min-height: 500px;  /* must be non-zero for OSMD */
-  background-color: white;  /* optional: ensure background */
+  min-height: 600px;       /* initial minimum height */
 }
 
