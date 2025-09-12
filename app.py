@@ -63,6 +63,32 @@ def on_join(data):
         emit('error', {'message': 'invalid session'}); return
     emit('status', {'message': 'joined', 'session_id': session_id})
 
+# @socketio.on('audio_chunk')
+# def on_audio_chunk(data):
+#     session_id = data.get('session_id')
+#     raw_chunk = data.get('chunk')
+#     rms_db = data.get('rms_db', -60.0)
+# 
+#     print(f"[DEBUG] Session {session_id} received audio_chunk")
+#     print(f"[DEBUG] Type of chunk: {type(raw_chunk)}")
+#     if raw_chunk is None:
+#         print("[DEBUG] Chunk is None")
+#     else:
+#         try:
+#             print(f"[DEBUG] Chunk length: {len(raw_chunk)}")
+#             preview = raw_chunk[:16] if isinstance(raw_chunk, (bytes, bytearray, list)) else raw_chunk
+#             print(f"[DEBUG] Chunk preview (first 16): {preview}")
+#         except Exception as e:
+#             print(f"[DEBUG] Error inspecting chunk: {e}")
+# 
+#     emit('partial_update', {
+#         'session_id': session_id,
+#         'notes_text': None,
+#         'musicxml': None,
+#         'rms_db': rms_db
+#     }, to=session_id)
+
+
 @socketio.on('audio_chunk')
 def on_audio_chunk(data):
     session_id = data.get('session_id')
@@ -72,20 +98,24 @@ def on_audio_chunk(data):
     with sessions_lock:
         s = sessions.get(session_id)
     if not s:
-        emit('error', {'message': 'invalid session'}); return
+        emit('error', {'message': 'invalid session'})
+        return
 
     transcriber: Transcriber = s['transcriber']
 
-    # Skip empty/very quiet chunks
+    # Skip very quiet chunks
     if rms_db < -60:
         emit('partial_update', {'session_id': session_id, 'rms_db': rms_db})
         return
 
-    # Feed int16 PCM bytes
+    # Debug logging for troubleshooting
+    print(f"[DEBUG] Received chunk type={type(b)}, length={len(b)} for session {session_id}")
+    print(f"[DEBUG] Chunk preview (first 16): {b[:16]}")
+
     try:
         partial = transcriber.feed_pcm(b, sample_rate=16000, sample_width=2)
     except Exception as e:
-        print(f"[DEBUG] FFmpeg decode error for session {session_id}: {e}")
+        print(f"[DEBUG] PCM decode error for session {session_id}: {e}")
         emit('error', {'message': f'Transcriber error: {e}'})
         return
 
@@ -95,6 +125,7 @@ def on_audio_chunk(data):
         'musicxml': partial.get('musicxml') if partial else None,
         'rms_db': rms_db
     }, to=session_id)
+
 
 @socketio.on('stop')
 def on_stop(data):

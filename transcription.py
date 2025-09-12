@@ -10,9 +10,10 @@ from midi_xml import midi_to_musicxml
 class Transcriber:
     def __init__(self, session_id: str):
         self.session_id = session_id
-        self._buf = bytearray()
+        self._samples = np.array([], dtype=np.float32)  # store PCM as float32
+        self._raw_buf = bytearray()  # keep raw bytes for final export
         self._sr = 16000
-        self._sample_width = 2  # bytes (16-bit)
+        self._sample_width = 2
         self._final_midi = None
         self._final_xml = None
 
@@ -22,18 +23,23 @@ class Transcriber:
         self._final_xml = None
 
     def feed_pcm(self, pcm_bytes: bytes, sample_rate: int, sample_width: int):
-        # Keep SR/SW consistent
         self._sr = sample_rate
         self._sample_width = sample_width
-        self._buf.extend(pcm_bytes)
+        self._raw_buf.extend(pcm_bytes)
 
-        # Process every ~1.5 seconds of new audio
-        samples = np.frombuffer(self._buf, dtype=np.int16).astype(np.float32) / 32768.0
-        if len(samples) < self._sr * 1.5:
+        # convert new chunk to float32
+        new_samples = np.frombuffer(pcm_bytes, dtype=np.int16).astype(np.float32) / 32768.0
+
+        # append safely
+        self._samples = np.concatenate((self._samples, new_samples))
+        max_len = int(self._sr * 5)  # keep last 5 sec
+        if len(self._samples) > max_len:
+            self._samples = self._samples[-max_len:]
+
+        if len(self._samples) < self._sr * 1.5:
             return None
 
-        # Use YIN for f0 (monophonic assumption), onset detection for note boundaries
-        y = samples
+        y = self._samples
         f0 = librosa.yin(y, fmin=librosa.note_to_hz('C2'), fmax=librosa.note_to_hz('C7'), sr=self._sr)
         times = librosa.times_like(f0, sr=self._sr)
         onsets = librosa.onset.onset_detect(y=y, sr=self._sr, units='time')
@@ -42,21 +48,15 @@ class Transcriber:
         pm = self._f0_to_pretty_midi(times, f0, onsets)
         xml_bytes = midi_to_musicxml(pm)
 
-        # Keep latest artifacts for final download if user stops soon
-        self._final_midi = pm.fluidsynth()  # renders audio; not MIDI bytes. We'll rebuild MIDI bytes below for final
         midi_b = io.BytesIO()
         pm.write(midi_b)
-        midi_bytes = midi_b.getvalue()
-
+        self._final_midi = midi_b.getvalue()
         self._final_xml = xml_bytes
 
-        # Create a tiny text summary of last few notes
         notes_text = ', '.join([pretty_midi.note_number_to_name(n.pitch) for n in pm.instruments[0].notes[-8:]]) if pm.instruments else ''
 
-        return {
-            'notes_text': notes_text,
-            'musicxml': xml_bytes.decode('utf-8', errors='ignore'),
-        }
+        return {'notes_text': notes_text, 'musicxml': xml_bytes.decode('utf-8', errors='ignore')}
+
 
     def finalize(self):
         # Rebuild MIDI from current buffer with a slightly more stable segmentation

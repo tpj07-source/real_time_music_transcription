@@ -60,25 +60,27 @@ async function startRecording() {
     processor.connect(audioContext.destination);
 
     processor.onaudioprocess = (e) => {
-      const input = e.inputBuffer.getChannelData(0);
-      const buf = new ArrayBuffer(input.length * 2);
-      const view = new DataView(buf);
-      let sumSquares = 0;
+       const input = e.inputBuffer.getChannelData(0);
+       const buf = new ArrayBuffer(input.length * 2);
+       const view = new DataView(buf);
+       let sumSquares = 0;
 
-      for (let i = 0; i < input.length; i++) {
-        let s = Math.max(-1, Math.min(1, input[i]));
-        view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-        sumSquares += s * s;
-      }
+       for (let i = 0; i < input.length; i++) {
+          let s = Math.max(-1, Math.min(1, input[i]));
+          view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+          sumSquares += s * s;
+       }
 
-      const rms = Math.sqrt(sumSquares / input.length);
-      const rms_db = 20 * Math.log10(rms + 1e-8);
+       // compute RMS in dB
+       const rms = Math.sqrt(sumSquares / input.length);
+       const rms_db = 20 * Math.log10(rms + 1e-8);
 
-      socket.emit('audio_chunk', {
-        session_id: sessionId,
-        chunk: buf,
-        rms_db: rms_db
-      });
+       socket.emit('audio_chunk', {
+          session_id: sessionId,
+          mime: 'audio/raw',
+          chunk: new Uint8Array(buf), // send binary, not Array.from
+          rms_db: rms_db
+       });
     };
 
     setStatus('Recording…');
