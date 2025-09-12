@@ -66,41 +66,36 @@ def on_join(data):
 
 @socketio.on('audio_chunk')
 def on_audio_chunk(data):
-    """
-    Handles incoming audio chunks from the frontend.
-    Keeps old interface internally: session_id, chunk, rms_db.
-    """
-
-    # Unpack the dict
     session_id = data.get('session_id')
     chunk = data.get('chunk')
     rms_db = data.get('rms_db')
 
-    # Debug logs
     print(f"[DEBUG] on_audio_chunk called for session {session_id}")
+    if chunk is None or rms_db is None:
+        print(f"[ERROR] Missing chunk or rms_db in data: {data.keys()}")
+        return
+
+    # Log basic info
     print(f"[DEBUG] Chunk type: {type(chunk)}, length: {len(chunk)}")
     print(f"[DEBUG] RMS dB: {rms_db}")
+    print(f"[DEBUG] Chunk preview (first 16 bytes): {chunk[:16]}")
 
-    # Optional: preview first 16 bytes
-    if isinstance(chunk, (bytes, bytearray)):
-        preview = chunk[:16]
-        print(f"[DEBUG] Chunk preview (first 16): {preview}")
-
-    # --- Existing processing code ---
-    # e.g., PCM decode, transcription, etc.
-    # Make sure to add debug logs around transcription result
     try:
-        # Example: pseudo-code for transcription
-        transcription_result = process_chunk(session_id, chunk)  # replace with real function
-        if transcription_result:
-            print(f"[DEBUG] Transcription result for session {session_id}: {transcription_result}")
-            # Emit to frontend if needed
-            sio.emit('partial_update', {
-                'session_id': session_id,
-                'notes_text': transcription_result
-            })
+        # Placeholder transcription
+        transcription_result = f"Simulated notes for chunk {len(chunk)} bytes"
+
+        # Send partial update to frontend
+        socketio.emit('partial_update', {
+            'session_id': session_id,
+            'notes_text': transcription_result,
+            'rms_db': rms_db
+        })
+
+        print(f"[DEBUG] Partial update emitted for session {session_id}")
+
     except Exception as e:
         print(f"[ERROR] Processing chunk failed: {e}")
+
 
 
 # @socketio.on('audio_chunk')
