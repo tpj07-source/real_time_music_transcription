@@ -34,14 +34,30 @@ footer{ margin-top:28px; color:var(--muted); }
   background-color: white; /* ensure OSMD renders correctly */
 }
 
-.sheet-container {
-  width: 100%;
-  min-height: 600px;       /* initial minimum height */
+#sheet-container {
+    height: 600px;       /* fixed height for panel */
+    overflow-y: auto;    /* only the container scrolls */
+    background: white;
 }
 
 #sheet {
-    height: 600px;       /* or whatever fits your layout */
-    overflow-y: auto;
-    background: white;   /* so the sheet is visible */
+    width: 100%;
+    /* let OSMD expand height naturally */
 }
 
+// .right-panel {
+//   height: 80vh;          /* or whatever fixed height you want */
+//   overflow-y: auto;      /* scrollable panel */
+//   background-color: white; /* ensure OSMD renders correctly */
+// }
+// 
+// #sheet-container {
+//   overflow: visible;     /* no inner scroll */
+//   height: auto;
+//   background: white;
+// }
+// 
+// #sheet, #sheet svg {
+//   overflow: visible !important;
+//   height: auto !important;
+// }

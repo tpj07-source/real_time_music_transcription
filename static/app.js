@@ -68,24 +68,35 @@ async function startSocket() {
 //     }).catch(err => console.error("OSMD render error:", err));
 // }
 
+// function renderSheet(xml) {
+//     osmd.load(xml).then(() => {
+//         osmd.render();
+// 
+//         // Force browser reflow so the scrollHeight is accurate
+//         const container = document.getElementById('sheet');
+//         container.style.display = 'none';
+//         container.offsetHeight; // trigger reflow
+//         container.style.display = '';
+// 
+//         // Now scroll to bottom
+//         container.scrollTop = container.scrollHeight;
+// 
+//         // Alternatively, repeat scroll a few times in next frames
+//         requestAnimationFrame(() => { container.scrollTop = container.scrollHeight; });
+//         requestAnimationFrame(() => { container.scrollTop = container.scrollHeight; });
+//     }).catch(err => console.error("OSMD render error:", err));
+// }
+// 
 function renderSheet(xml) {
     osmd.load(xml).then(() => {
         osmd.render();
 
-        // Force browser reflow so the scrollHeight is accurate
-        const container = document.getElementById('sheet');
-        container.style.display = 'none';
-        container.offsetHeight; // trigger reflow
-        container.style.display = '';
-
-        // Now scroll to bottom
+        // scroll the container, not the inner sheet div
+        const container = document.getElementById('sheet-container');
         container.scrollTop = container.scrollHeight;
-
-        // Alternatively, repeat scroll a few times in next frames
-        requestAnimationFrame(() => { container.scrollTop = container.scrollHeight; });
-        requestAnimationFrame(() => { container.scrollTop = container.scrollHeight; });
     }).catch(err => console.error("OSMD render error:", err));
 }
+
 
 
 async function startRecording() {
